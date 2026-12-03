@@ -27,36 +27,29 @@ public class TransmisionController {
         this.transmisionService = transmisionService;
     }
 
-    // Iniciar la transmisión simulada de un programa (Locutor / Administrador)
     @PostMapping("/programas/{programaId}/transmisiones")
     public ResponseEntity<TransmisionResponse> iniciar(
-            @PathVariable Long programaId,
-            @AuthenticationPrincipal Jwt jwt) {
-
+            @PathVariable Long programaId, @AuthenticationPrincipal Jwt jwt) {
         TransmisionResponse respuesta = transmisionService.iniciar(
-                programaId,
-                jwt.getSubject(),
-                jwt.getClaimAsString("rol"));
-
+                programaId, jwt.getSubject(), jwt.getClaimAsString("rol"));
         return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
     }
 
-    // Listar transmisiones; ?estado=EN_VIVO para ver solo las activas (público)
     @GetMapping("/transmisiones")
     public List<TransmisionResponse> listar(
             @RequestParam(required = false) EstadoTransmision estado) {
         return transmisionService.listar(estado);
     }
 
-    // Estado actual de una transmisión (público)
     @GetMapping("/transmisiones/{id}")
     public TransmisionResponse obtener(@PathVariable Long id) {
         return transmisionService.obtener(id);
     }
 
-    // Finalizar manualmente (Locutor / Administrador)
     @PostMapping("/transmisiones/{id}/finalizar")
-    public TransmisionResponse finalizar(@PathVariable Long id) {
-        return transmisionService.finalizar(id);
+    public TransmisionResponse finalizar(
+            @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return transmisionService.finalizar(
+                id, jwt.getSubject(), jwt.getClaimAsString("rol"));
     }
 }

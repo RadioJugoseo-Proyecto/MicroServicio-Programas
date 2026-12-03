@@ -3,7 +3,13 @@ package cl.radiojugoseo.programas.entity;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +17,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
@@ -27,10 +34,10 @@ public class Programa {
     @Column(name = "descripcion", length = 500)
     private String descripcion;
 
-    // Id del usuario (Locutor) en el microservicio de usuarios
     @Column(name = "locutor_id")
     private Long locutorId;
 
+    // Campos legados: siguen disponibles para clientes que aún no envían 'horarios'.
     @Enumerated(EnumType.STRING)
     @Column(name = "dia_semana", nullable = false, length = 15)
     private DayOfWeek diaSemana;
@@ -47,8 +54,31 @@ public class Programa {
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private Instant fechaCreacion = Instant.now();
 
-    public Programa() {
-    }
+    // Contenido que ya mostraba el frontend original.
+    @Column(name = "slug", length = 120)
+    private String slug;
+
+    @Column(name = "conductor", length = 100)
+    private String conductor;
+
+    @Column(name = "imagen", length = 150)
+    private String imagen;
+
+    @Column(name = "horario_detalle", length = 150)
+    private String horarioDetalle;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "parrafos", columnDefinition = "json")
+    private List<String> parrafos = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "caracteristicas", columnDefinition = "json")
+    private List<String> caracteristicas = new ArrayList<>();
+
+    @OneToMany(mappedBy = "programa", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProgramaHorario> horarios = new ArrayList<>();
+
+    public Programa() {}
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -76,4 +106,33 @@ public class Programa {
 
     public Instant getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(Instant fechaCreacion) { this.fechaCreacion = fechaCreacion; }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+
+    public String getConductor() { return conductor; }
+    public void setConductor(String conductor) { this.conductor = conductor; }
+
+    public String getImagen() { return imagen; }
+    public void setImagen(String imagen) { this.imagen = imagen; }
+
+    public String getHorarioDetalle() { return horarioDetalle; }
+    public void setHorarioDetalle(String horarioDetalle) { this.horarioDetalle = horarioDetalle; }
+
+    public List<String> getParrafos() { return parrafos; }
+    public void setParrafos(List<String> parrafos) {
+        this.parrafos = parrafos == null ? new ArrayList<>() : new ArrayList<>(parrafos);
+    }
+
+    public List<String> getCaracteristicas() { return caracteristicas; }
+    public void setCaracteristicas(List<String> caracteristicas) {
+        this.caracteristicas = caracteristicas == null ? new ArrayList<>() : new ArrayList<>(caracteristicas);
+    }
+
+    public List<ProgramaHorario> getHorarios() { return horarios; }
+
+    public void agregarHorario(ProgramaHorario horario) {
+        horario.setPrograma(this);
+        horarios.add(horario);
+    }
 }

@@ -16,17 +16,12 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
-
-        // Interpretar el campo "rol" del JWT (igual que en usuarios)
-        JwtGrantedAuthoritiesConverter roles =
-                new JwtGrantedAuthoritiesConverter();
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("rol");
         roles.setAuthorityPrefix("ROLE_");
 
-        JwtAuthenticationConverter convertidor =
-                new JwtAuthenticationConverter();
+        JwtAuthenticationConverter convertidor = new JwtAuthenticationConverter();
         convertidor.setJwtGrantedAuthoritiesConverter(roles);
 
         http
@@ -35,34 +30,39 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
-
             .authorizeHttpRequests(auth -> auth
-
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                // La parrilla y las transmisiones son públicas (el sitio las muestra)
+                .requestMatchers(
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html"
+                ).permitAll()
+
+                // Lectura publica de cartelera y transmisiones simuladas.
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/programas/**",
                     "/api/v1/transmisiones/**"
                 ).permitAll()
 
-                // Iniciar / finalizar transmisión: Locutor o Administrador
+                // Locutor asignado: edita solo la ficha editorial.
+                .requestMatchers(HttpMethod.PUT,
+                    "/api/v1/programas/{id}/contenido"
+                ).hasAnyRole("Locutor", "Administrador")
+
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/programas/{id}/transmisiones",
                     "/api/v1/transmisiones/{id}/finalizar"
                 ).hasAnyRole("Locutor", "Administrador")
 
-                // CRUD de programas: solo Administrador
+                // CRUD completo reservado al Administrador.
                 .requestMatchers(HttpMethod.POST, "/api/v1/programas")
                     .hasRole("Administrador")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/programas/{id}")
                     .hasRole("Administrador")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/programas/{id}")
                     .hasRole("Administrador")
-
-                .anyRequest().authenticated()
-            )
-
+                .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(convertidor)));
 

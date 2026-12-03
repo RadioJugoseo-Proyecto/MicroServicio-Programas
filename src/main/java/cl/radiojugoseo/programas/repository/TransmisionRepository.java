@@ -16,6 +16,8 @@ public interface TransmisionRepository extends JpaRepository<Transmision, Long> 
 
     boolean existsByProgramaId(Long programaId);
 
+    boolean existsByEstado(EstadoTransmision estado);
+
     // join fetch: open-in-view está desactivado, el programa se carga aquí
     @Query("select t from Transmision t join fetch t.programa where t.id = :id")
     Optional<Transmision> buscarConPrograma(@Param("id") Long id);
