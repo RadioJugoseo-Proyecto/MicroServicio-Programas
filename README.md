@@ -1,37 +1,55 @@
-# Radio Jugoseo - Microservicio de Programas
+# Radio Jugoseo — Programas y Transmisiones
 
-Administra la parrilla de programas y la **simulación de transmisión**.
-Spring Boot 4.1.2, Java 17, MySQL. Puerto `8082`, BD `radiojugoseo_programas`.
+Microservicio Spring Boot 4.1.2, Java 17, JPA y MySQL. Administra la parrilla semanal, fichas de programas y simulación de emisiones. Puerto 8082, base `radiojugoseo_programas`.
 
-## Configuración
-1. Ejecutar `database/schema.sql` en MySQL.
-2. Variables de entorno: `DB_PASSWORD` y `JWT_SECRET`
-   (**la misma** `JWT_SECRET` del microservicio de usuarios, porque este
-   servicio solo valida los tokens que ese emite).
-3. `.\mvnw.cmd spring-boot:run`
+## Instalación local
 
-## API
-| Método | Ruta | Acceso |
-|---|---|---|
-| GET | `/api/v1/programas` | público |
-| GET | `/api/v1/programas/ahora` | público (según horario actual) |
-| GET | `/api/v1/programas/{id}` | público |
-| POST / PUT / DELETE | `/api/v1/programas[/{id}]` | Administrador |
-| POST | `/api/v1/programas/{id}/transmisiones` | Locutor (solo el asignado) / Administrador |
-| GET | `/api/v1/transmisiones?estado=EN_VIVO` | público |
-| GET | `/api/v1/transmisiones/{id}` | público |
-| POST | `/api/v1/transmisiones/{id}/finalizar` | Locutor / Administrador |
+En una base nueva, ejecutar en MySQL Workbench con una cuenta administradora, en este orden:
 
-Ejemplo de programa:
-```json
-{ "nombre": "Mañanas Jugoseo", "descripcion": "Música y contingencia",
-  "locutorId": 2, "diaSemana": "MONDAY",
-  "horaInicio": "08:00", "horaFin": "10:00", "activo": true }
+1. `database/schema.sql`.
+2. `database/migration_v2_catalogo.sql` (agrega información de fichas y horarios múltiples).
+3. `USE radiojugoseo_programas;` y luego `database/migration_v3_emision_unica.sql` (índice que limita a una emisión activa).
+
+Las migraciones se ejecutan una sola vez. Si la base existente ya está migrada, no repetirlas; respaldar antes de actualizar. Antes de v3, comprobar que no haya más de una emisión EN_VIVO. El backend usa `ddl-auto=none`. Estos scripts crean la estructura, no el catálogo original completo; en una instalación vacía, crear los programas y asignar locutores desde el panel administrativo del frontend. No reutilizar IDs de usuarios de otra base.
+
+Configurar una cuenta MySQL `jugoseo_app`@`127.0.0.1` con contraseña propia o reutilizar la cuenta local ya creada para Usuarios:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON radiojugoseo_programas.* TO 'jugoseo_app'@'127.0.0.1';
 ```
 
-## Simulación
-- Iniciar crea una transmisión `EN_VIVO` con audiencia inicial aleatoria.
-- Un `@Scheduled` (cada `jugoseo.simulacion.intervalo-ms`) varía los oyentes y actualiza el pico.
-- Tiempo acelerado: `jugoseo.simulacion.factor-velocidad=60` => 1 s real = 60 s simulados
-  (un programa de 2 h se completa en 2 min). Al completarse pasa a `FINALIZADA` sola.
-- La respuesta incluye `progresoPorcentaje`, `minutoSimulado`, `oyentesActuales` y `oyentesPico`.
+Configurar la contraseña `DB_PASSWORD` y la misma `JWT_SECRET` Base64 que utiliza Usuarios (al menos 32 bytes decodificados). No incluir secretos en Git.
+
+```powershell
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Contrasena MySQL' -AsSecureString)).Password
+$env:JWT_SECRET = [System.Net.NetworkCredential]::new('', (Read-Host 'Clave JWT compartida' -AsSecureString)).Password
+.\mvnw.cmd spring-boot:run
+```
+
+## API REST
+
+Swagger: http://localhost:8082/swagger-ui/index.html. OpenAPI: http://localhost:8082/v3/api-docs.
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/v1/programas`, `/ahora`, `/{id}` (bajo la misma base) | Público |
+| POST | `/api/v1/programas` | Administrador |
+| PUT / DELETE | `/api/v1/programas/{id}` | Administrador |
+| PUT | `/api/v1/programas/{id}/contenido` | Locutor asignado / Administrador |
+| POST | `/api/v1/programas/{id}/transmisiones` | Locutor asignado / Administrador |
+| GET | `/api/v1/transmisiones`, `/{id}` | Público |
+| POST | `/api/v1/transmisiones/{id}/finalizar` | Locutor autorizado / Administrador |
+
+Los programas admiten horarios semanales múltiples, horarios nocturnos y contenido editorial. El DTO acepta también los campos de horario simple por compatibilidad. Las transmisiones tienen estado EN_VIVO o FINALIZADA. Un proceso programado actualiza los oyentes simulados y el progreso (factor de velocidad predeterminado 60). La reproducción del audio real es independiente de esta simulación.
+
+La seguridad valida firma HS256, vigencia, emisor `radiojugoseo-usuarios` y `tipo=acceso`. La revocación de cuentas no se consulta inmediatamente en este servicio.
+
+## Testing
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+JUnit, Mockito, H2, Spring Security Test, pruebas HTTP y JaCoCo. Reportes en `target/site/jacoco` y `target/surefire-reports`. No requieren la base MySQL de uso normal.
+
+Última ejecución validada: 50 pruebas aprobadas en 6 clases; instrucciones 90,95 %, ramas 69,57 %, líneas 92,92 %, métodos 93,33 %. La regresión final también comprobó inicio y fin de emisión con el frontend real.
